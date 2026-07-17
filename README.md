@@ -23,11 +23,11 @@ Server runs at http://localhost:3000. Swagger docs at http://localhost:3000/docs
 
 ## Example
 
-\`\`\`
-$ curl -i -X POST http://localhost:3000/tasks -H "Content-Type: application/json" -d '{"title":"Buy milk"}'
+```
+$ curl -i -X POST http://localhost:3000/tasks -H "Content-Type: application/json" -d "{\"title\":\"Buy milk\"}"
 HTTP/1.1 201 Created
 {"id":4,"title":"Buy milk","done":false}
-\`\`\`
+```
 
 ## Swagger UI
 
