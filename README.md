@@ -32,3 +32,32 @@ HTTP/1.1 201 Created
 ## Swagger UI
 
 ![Swagger screenshot](./swagger-screenshot.png)
+
+## Database
+
+This project now uses SQLite instead of an in-memory array. Data persists
+across server restarts.
+
+**Why SQLite:** no separate database server to install or configure — it's
+a single file (`tasks.db`) that's created automatically the first time the
+app runs.
+
+**Database file location:** `./tasks.db`, created automatically in the
+project root on first run. The `tasks` table is also created automatically
+if it doesn't exist, and 3 example tasks are seeded only if the table is empty.
+
+**Run it:** same as before —
+```bash
+npm install
+node server.js
+```
+
+**Example SQL query:**
+```sql
+SELECT * FROM tasks WHERE done = 1;
+```
+Returns only completed tasks.
+
+## Database viewer
+
+![Database screenshot](./db-viewer-screenshot.png)
