@@ -5,27 +5,30 @@ const PORT = 3000;
 
 const swaggerUi = require('swagger-ui-express');
 const openapiSpec = require('./openapi.json');
-const Database = require('better-sqlite3');
-const db = new Database('tasks.db');
+require('dotenv').config();
 
 app.use('/docs', swaggerUi.serve, swaggerUi.setup(openapiSpec));
 
-db.exec(`
-  CREATE TABLE IF NOT EXISTS tasks (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    title TEXT NOT NULL,
-    done INTEGER NOT NULL DEFAULT 0
-  )
-`);
+const { Pool } = require('pg');
+const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 
-// Insert example tasks only if the table is empty
-const row = db.prepare('SELECT COUNT(*) AS count FROM tasks').get();
-if (row.count === 0) {
-  const insert = db.prepare('INSERT INTO tasks (title, done) VALUES (?, ?)');
-  insert.run('Buy milk', 0);
-  insert.run('Walk the dog', 1);
-  insert.run('Write code', 0);
+async function initDb() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS tasks (
+      id SERIAL PRIMARY KEY,
+      title TEXT NOT NULL,
+      done BOOLEAN NOT NULL DEFAULT false
+    )
+  `);
+
+  const { rows } = await pool.query('SELECT COUNT(*) FROM tasks');
+  if (parseInt(rows[0].count) === 0) {
+    await pool.query('INSERT INTO tasks (title, done) VALUES ($1, $2), ($3, $4), ($5, $6)',
+      ['Buy milk', false, 'Walk the dog', true, 'Write code', false]);
+  }
 }
+
+initDb();
 
 app.get('/', (req, res) => {
   res.json({
@@ -39,67 +42,66 @@ app.get('/health', (req, res) => {
   res.json({ status: 'ok' });
 });
 
-app.get('/tasks', (req, res) => {
-  const tasks = db.prepare('SELECT * FROM tasks').all();
-  const formatted = tasks.map(t => ({ ...t, done: !!t.done }));
-  res.json(formatted);
+app.get('/tasks', async (req, res) => {
+  const { rows } = await pool.query('SELECT * FROM tasks');
+  res.json(rows);
 });
 
-app.get('/tasks/:id', (req, res) => {
+app.get('/tasks/:id', async (req, res) => {
   const id = parseInt(req.params.id);
-  const task = db.prepare('SELECT * FROM tasks WHERE id = ?').get(id);
-  if (!task) {
+  const { rows } = await pool.query('SELECT * FROM tasks WHERE id = $1', [id]);
+  if (rows.length === 0) {
     return res.status(404).json({ error: 'Task not found' });
   }
-  res.json({ ...task, done: !!task.done });
+  res.json(rows[0]);
 });
 
-app.post('/tasks', (req, res) => {
+app.post('/tasks', async (req, res) => {
   const { title } = req.body;
 
   if (!title || title.trim() === '') {
     return res.status(400).json({ error: 'Title is required' });
   }
 
-  const insert = db.prepare('INSERT INTO tasks (title, done) VALUES (?, 0)');
-  const result = insert.run(title);
-  const newTask = db.prepare('SELECT * FROM tasks WHERE id = ?').get(result.lastInsertRowid);
-
-  res.status(201).json({ ...newTask, done: !!newTask.done });
+  const { rows } = await pool.query(
+    'INSERT INTO tasks (title, done) VALUES ($1, false) RETURNING *',
+    [title]
+  );
+  res.status(201).json(rows[0]);
 });
 
-app.put('/tasks/:id', (req, res) => {
+app.put('/tasks/:id', async (req, res) => {
   const id = parseInt(req.params.id);
-  const task = db.prepare('SELECT * FROM tasks WHERE id = ?').get(id);
+  const existing = await pool.query('SELECT * FROM tasks WHERE id = $1', [id]);
 
-  if (!task) {
+  if (existing.rows.length === 0) {
     return res.status(404).json({ error: 'Task not found' });
   }
 
   const { title, done } = req.body;
-
   if (title !== undefined && title.trim() === '') {
     return res.status(400).json({ error: 'Title cannot be empty' });
   }
 
-  const newTitle = title !== undefined ? title : task.title;
-  const newDone = done !== undefined ? (done ? 1 : 0) : task.done;
+  const newTitle = title !== undefined ? title : existing.rows[0].title;
+  const newDone = done !== undefined ? done : existing.rows[0].done;
 
-  db.prepare('UPDATE tasks SET title = ?, done = ? WHERE id = ?').run(newTitle, newDone, id);
-
-  const updated = db.prepare('SELECT * FROM tasks WHERE id = ?').get(id);
-  res.json({ ...updated, done: !!updated.done });
+  const { rows } = await pool.query(
+    'UPDATE tasks SET title = $1, done = $2 WHERE id = $3 RETURNING *',
+    [newTitle, newDone, id]
+  );
+  res.json(rows[0]);
 });
 
-app.delete('/tasks/:id', (req, res) => {
+app.delete('/tasks/:id', async (req, res) => {
   const id = parseInt(req.params.id);
-  const task = db.prepare('SELECT * FROM tasks WHERE id = ?').get(id);
+  const existing = await pool.query('SELECT * FROM tasks WHERE id = $1', [id]);
 
-  if (!task) {
+  if (existing.rows.length === 0) {
     return res.status(404).json({ error: 'Task not found' });
   }
 
-  db.prepare('DELETE FROM tasks WHERE id = ?').run(id);
+  await pool.query('DELETE FROM tasks WHERE id = $1', [id]);
   res.status(204).send();
 });
 
