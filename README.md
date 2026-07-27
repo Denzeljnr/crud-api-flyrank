@@ -61,3 +61,32 @@ Returns only completed tasks.
 ## Database viewer
 
 ![Database screenshot](./db-viewer-screenshot.png)
+
+
+## Running with Docker
+
+This project now runs Postgres in a container instead of SQLite. Everything
+starts with one command.
+
+**Setup:**
+```bash
+cp .env.example .env
+docker compose up
+```
+
+Server runs at http://localhost:3000. Postgres runs in its own container;
+data persists in a Docker volume across restarts and full stack teardowns.
+
+**Environment variables:** see `.env.example` for the required `DATABASE_URL` format.
+
+**Architecture note:** the route logic is unchanged from A1/A2 - only the
+storage layer was swapped, from an in-memory array, to SQLite, to Postgres.
+This proves storage is just an implementation detail behind a stable API.
+
+**Persistence proof:** created a task, ran `docker compose down` then
+`docker compose up` again - the task was still present, confirming the
+named volume preserves data across a full stack restart, not just an app restart.
+
+## Database viewer
+
+![Postgres screenshot](./postgres-viewer-screenshot.png)
