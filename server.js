@@ -109,6 +109,27 @@ app.post('/auth/login', async (req, res) => {
   });
 });
 
+app.get('/public/info', (req, res) => {
+  res.status(200).json({ message: 'Welcome stranger! This info is public.' });
+});
+
+app.get('/protected/profile', (req, res) => {
+  const authHeader = req.headers.authorization;
+
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return res.status(401).json({ error: 'Access token required' });
+  }
+
+  const token = authHeader.split(' ')[1];
+
+  if (!token) {
+    return res.status(401).json({ error: 'Access token required' });
+  }
+
+  // Verification comes in Stage 3 — for now, just confirming a token was presented
+  res.status(200).json({ message: 'Token received (not yet verified)' });
+});
+
 app.put('/tasks/:id', async (req, res) => {
   const id = parseInt(req.params.id);
   const existing = await pool.query('SELECT * FROM tasks WHERE id = $1', [id]);
