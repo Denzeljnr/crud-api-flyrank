@@ -1,8 +1,8 @@
-const { fetchWithCache } = require('./fetch');
+const { discoverBookUrls } = require('./discover');
 
 async function main() {
-  const html = await fetchWithCache('https://books.toscrape.com/catalogue/page-1.html', 'catalogue-page-1.html');
-  console.log('Got HTML, length:', html.length);
+  const urls = await discoverBookUrls();
+  console.log('First URL:', urls[0]);
 }
 
 main();
