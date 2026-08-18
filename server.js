@@ -7,6 +7,10 @@ const swaggerUi = require('swagger-ui-express');
 const openapiSpec = require('./openapi.json');
 require('dotenv').config();
 
+const { createClient } = require('@supabase/supabase-js');
+const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_KEY);
+console.log('Server running and connected to Supabase');
+
 app.use('/docs', swaggerUi.serve, swaggerUi.setup(openapiSpec));
 
 const { Pool } = require('pg');
